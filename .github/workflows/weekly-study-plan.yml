@@ -2,15 +2,12 @@ name: Weekly Bible Study Plan (Generate)
 
 on:
   schedule:
-    # Sunday night 10:00 PM Mountain Time = 04:00 UTC Monday.
-    # Extra Monday/Tuesday slots are automatic retries: the script exits
-    # early ("nothing to do") once this week's plan exists, so the retries
-    # only matter if an earlier run failed (YouTube IP block, captions not
-    # processed yet, etc.).
-    - cron: '0 4 * * 1'    # Mon 04:00 UTC (Sun 10 PM MDT)
-    - cron: '0 7 * * 1'    # Mon 07:00 UTC (Mon 1 AM MDT)
-    - cron: '0 11 * * 1'   # Mon 11:00 UTC (Mon 5 AM MDT) - before the 13:00 UTC daily send
-    - cron: '0 4 * * 2'    # Tue 04:00 UTC last chance
+    # UTC, staggered away from the top of the hour. The generator skips
+    # a completed week unless a manual run explicitly requests regeneration.
+    - cron: '17 4 * * 1'
+    - cron: '23 7 * * 1'
+    - cron: '37 11 * * 1'
+    - cron: '43 4 * * 2'
   workflow_dispatch:
     inputs:
       video_id:
@@ -27,12 +24,19 @@ on:
 permissions:
   contents: write   # so the final step can commit output/week-*.json back to the repo
 
+# Serialize scheduled and backup runs, then check the latest master.
+concurrency:
+  group: weekly-study-plan
+  cancel-in-progress: false
+
 jobs:
   build-study-plan:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repo
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
